@@ -36,7 +36,7 @@ from core.division_filter import DivisionFilter
 from core.race_state_tracker import RaceStateTracker
 from core.position_calculator import PositionCalculator
 from core.manufacturer import extract_manufacturer
-from core.driver_info import get_pace_car_indices, is_pace_car
+from core.driver_info import get_pace_car_indices, is_pace_car, is_spectator
 from core.telemetry_processor import TelemetryProcessor
 from core.update_checker import UpdateChecker
 from ui.widgets import (
@@ -1318,8 +1318,7 @@ class LeagueOverlay(QMainWindow):
             if is_pace_car(session_driver, pace_car_indices):
                 continue
 
-            car_number = session_driver.get('CarNumber', '')
-            if not car_number or car_number == '0':
+            if is_spectator(session_driver):
                 continue
 
             if player_class_id is not None and session_driver.get('CarClassID') != player_class_id:

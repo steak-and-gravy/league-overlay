@@ -12,7 +12,7 @@ from typing import Dict, List, Optional
 import irsdk
 
 from config.logging_config import get_logger
-from core.driver_info import is_pace_car
+from core.driver_info import is_pace_car, is_spectator
 
 logger = get_logger(__name__)
 
@@ -123,9 +123,8 @@ class PositionCalculator:
             if is_pace_car(driver_info):
                 continue
 
-            # Filter out spectators (they have no car number)
-            car_number = driver_info.get('CarNumber', '')
-            if not car_number or car_number == '0':
+            # Filter out spectators (authoritative IsSpectator flag, else empty car number)
+            if is_spectator(driver_info):
                 continue
 
             # Position 0 means car is not active/participating
@@ -197,9 +196,8 @@ class PositionCalculator:
             if is_pace_car(driver_info):
                 continue
 
-            # Filter out spectators (they have no car number)
-            car_number = driver_info.get('CarNumber', '')
-            if not car_number or car_number == '0':
+            # Filter out spectators (authoritative IsSpectator flag, else empty car number)
+            if is_spectator(driver_info):
                 continue
 
             # Position 0 means car is not active/participating

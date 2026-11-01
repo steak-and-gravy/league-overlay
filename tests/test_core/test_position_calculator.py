@@ -684,6 +684,64 @@ class TestPaceCarAndSpectatorFiltering:
         assert len(result) == 1
         assert result[0]['car_idx'] == 1
 
+    def test_filters_spectator_by_is_spectator_flag_despite_car_number(self):
+        """IsSpectator=True filters even when a car number is present."""
+        mock_ir = MagicMock()
+        calculator = PositionCalculator(mock_ir)
+
+        drivers = [
+            {
+                'CarIdx': 0,
+                'UserID': '999',
+                'UserName': 'Spectator',
+                'CarNumber': '23',
+                'CarClassID': 2,
+                'IsSpectator': 1,
+            },
+            {'CarIdx': 1, 'UserID': '101', 'UserName': 'Driver 1', 'CarNumber': '1', 'CarClassID': 2}
+        ]
+
+        live_data = {
+            'CarIdxLap': [10, 10],
+            'CarIdxLapDistPct': [0.5, 0.5],
+            'CarIdxClassPosition': [-1, 1]
+        }
+
+        mock_ir.__getitem__.side_effect = lambda key: live_data[key]
+
+        result = calculator.calculate_real_time_positions(make_drivers_dict(drivers))
+
+        assert len(result) == 1
+        assert result[0]['car_idx'] == 1
+
+    def test_get_official_positions_filters_spectator_by_is_spectator_flag(self):
+        """Qualifying/official path also honors IsSpectator over car number."""
+        mock_ir = MagicMock()
+        calculator = PositionCalculator(mock_ir)
+
+        drivers = [
+            {
+                'CarIdx': 0,
+                'UserID': '999',
+                'UserName': 'Spectator',
+                'CarNumber': '23',
+                'CarClassID': 2,
+                'IsSpectator': True,
+            },
+            {'CarIdx': 1, 'UserID': '101', 'UserName': 'Driver 1', 'CarNumber': '1', 'CarClassID': 2}
+        ]
+
+        live_data = {
+            'CarIdxClassPosition': [1, 2]
+        }
+
+        mock_ir.__getitem__.side_effect = lambda key: live_data[key]
+
+        result = calculator.get_official_positions(make_drivers_dict(drivers))
+
+        assert len(result) == 1
+        assert result[0]['car_idx'] == 1
+
     def test_spectator_class_filtering_multiclass(self):
         """Test spectator sees only selected class in multi-class race."""
         mock_ir = MagicMock()

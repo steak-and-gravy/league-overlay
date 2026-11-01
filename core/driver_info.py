@@ -72,3 +72,20 @@ def is_pace_car(driver: Dict, pace_car_indices: Optional[Set[int]] = None) -> bo
 
     driver_name = str(driver.get('UserName', ''))
     return 'pace car' in driver_name.lower()
+
+
+def is_spectator(driver: Dict) -> bool:
+    """Return True when DriverInfo identifies a spectator.
+
+    Prefers the authoritative IsSpectator flag. Falls back to the
+    empty/zero car-number heuristic when the flag is absent or falsey
+    and the entry still has no usable car number.
+    """
+    if not isinstance(driver, dict):
+        return False
+
+    if driver.get('IsSpectator'):
+        return True
+
+    car_number = driver.get('CarNumber', '')
+    return not car_number or car_number == '0'

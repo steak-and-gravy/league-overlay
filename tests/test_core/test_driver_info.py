@@ -1,6 +1,6 @@
 """Tests for DriverInfo helper functions."""
 
-from core.driver_info import build_driver_lookup, get_pace_car_indices, is_pace_car
+from core.driver_info import build_driver_lookup, get_pace_car_indices, is_pace_car, is_spectator
 
 
 def test_get_pace_car_indices_accepts_scalar_and_list_fields():
@@ -29,3 +29,38 @@ def test_build_driver_lookup_uses_car_idx_values_not_list_positions():
 
     assert lookup[90]['UserName'] == 'High Index'
     assert lookup[4]['UserName'] == 'Low Index'
+
+
+def test_is_spectator_prefers_authoritative_flag_even_with_car_number():
+    driver = {
+        'CarIdx': 0,
+        'UserName': 'Watching Only',
+        'CarNumber': '23',
+        'IsSpectator': 1,
+    }
+
+    assert is_spectator(driver) is True
+
+
+def test_is_spectator_true_flag_zero_car_number():
+    assert is_spectator({'IsSpectator': True, 'CarNumber': '0'}) is True
+
+
+def test_is_spectator_falls_back_to_empty_car_number():
+    assert is_spectator({'UserName': 'No Number', 'CarNumber': ''}) is True
+    assert is_spectator({'UserName': 'Zero Number', 'CarNumber': '0'}) is True
+
+
+def test_is_spectator_false_for_real_driver_with_car_number():
+    driver = {
+        'CarIdx': 1,
+        'UserName': 'Driver 1',
+        'CarNumber': '1',
+        'IsSpectator': 0,
+    }
+
+    assert is_spectator(driver) is False
+
+
+def test_is_spectator_false_for_non_dict():
+    assert is_spectator(None) is False

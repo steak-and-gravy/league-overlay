@@ -6,7 +6,7 @@ import irsdk
 
 from config.logging_config import get_logger
 from core.driver_state import DriverState
-from core.driver_info import build_driver_lookup, get_pace_car_indices, is_pace_car
+from core.driver_info import build_driver_lookup, get_pace_car_indices, is_pace_car, is_spectator
 
 logger = get_logger(__name__)
 
@@ -543,6 +543,10 @@ class RaceStateTracker:
                 # Get driver info from DriverInfo
                 driver_info = drivers_dict.get(car_idx)
                 if not driver_info:
+                    continue
+
+                # Filter out spectators restored from results
+                if is_spectator(driver_info):
                     continue
 
                 # Multi-class support: only include drivers in the current view class
