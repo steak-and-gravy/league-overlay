@@ -9,6 +9,8 @@ This class handles:
 """
 
 from typing import Dict, List, Optional
+import time
+
 import irsdk
 
 from config.logging_config import get_logger
@@ -20,6 +22,8 @@ logger = get_logger(__name__)
 class PositionCalculator:
     """Calculates real-time and official positions from iRacing telemetry."""
 
+    NEGATIVE_POSITION_WARN_INTERVAL_SECONDS = 10.0
+
     def __init__(self, ir: irsdk.IRSDK):
         """Initialize the position calculator.
 
@@ -30,6 +34,7 @@ class PositionCalculator:
         self.player_car_idx: Optional[int] = None
         self.player_car_class_id: Optional[int] = None
         self.spectated_car_idx: Optional[int] = None
+        self._last_negative_position_warn_time = 0.0
 
     def reset(self) -> None:
         """Clear player identification."""
@@ -173,6 +178,11 @@ class PositionCalculator:
         Why this exists: Practice/qualifying don't need the complexity of real-time
         tracking. Official positions are sufficient and more stable.
 
+        CarIdxClassPosition below 1 is unranked: 0 means no valid lap yet, and
+        negative values (a scoring glitch) are treated the same way so they are
+        never displayed. If every car is unranked the result is empty and the
+        caller holds the last good frame.
+
         Args:
             drivers: Dict mapping CarIdx to driver info
 
@@ -185,6 +195,7 @@ class PositionCalculator:
             return []
 
         active_drivers = []
+        negative_position_count = 0
 
         for car_idx in range(len(car_idx_class_position)):
             driver_info = drivers.get(car_idx)
@@ -200,8 +211,11 @@ class PositionCalculator:
             if is_spectator(driver_info):
                 continue
 
-            # Position 0 means car is not active/participating
-            if car_idx_class_position[car_idx] == 0:
+            # 0 = no valid lap yet; negative = anomalous scoring output
+            raw_position = car_idx_class_position[car_idx]
+            if raw_position < 0:
+                negative_position_count += 1
+            if raw_position < 1:
                 continue
 
             # Multi-class support: only show cars in the player's class (works for both driving and spectating)
@@ -212,12 +226,26 @@ class PositionCalculator:
             active_drivers.append({
                 'car_idx': car_idx,
                 'driver_info': driver_info,
-                'position': car_idx_class_position[car_idx]
+                'position': raw_position
             })
+
+        if negative_position_count:
+            self._warn_negative_class_positions(negative_position_count)
 
         active_drivers.sort(key=lambda x: x['position'])
 
         return active_drivers
+
+    def _warn_negative_class_positions(self, count: int) -> None:
+        """Warn (rate-limited) when scoring reports negative class positions."""
+        now = time.monotonic()
+        if now - self._last_negative_position_warn_time < self.NEGATIVE_POSITION_WARN_INTERVAL_SECONDS:
+            return
+        self._last_negative_position_warn_time = now
+        logger.warning(
+            f"CarIdxClassPosition=-1 for {count} car(s); treating them as unranked. "
+            "If the whole field is affected, standings hold on the last good frame until scoring recovers."
+        )
 
     def get_overall_race_leader_idx(self) -> Optional[int]:
         """Find the car index of the overall race leader (furthest ahead on track).

@@ -485,6 +485,74 @@ class TestGetOfficialPositions:
 
         assert result == []
 
+    def test_skips_negative_positions(self):
+        """CarIdxClassPosition -1 (scoring glitch) is treated as unranked."""
+        mock_ir = MagicMock()
+        calculator = PositionCalculator(mock_ir)
+
+        drivers = [
+            {'CarIdx': 1, 'UserID': '101', 'CarClassID': 2},
+            {'CarIdx': 2, 'UserID': '102', 'CarClassID': 2}
+        ]
+
+        live_data = {
+            'CarIdxClassPosition': [0, -1, 2]  # Car 1 glitched to -1, Car 2 ranked P2
+        }
+
+        mock_ir.__getitem__.side_effect = lambda key: live_data[key]
+
+        result = calculator.get_official_positions(make_drivers_dict(drivers))
+
+        assert len(result) == 1
+        assert result[0]['car_idx'] == 2
+        assert result[0]['position'] == 2
+
+    def test_field_wide_negative_positions_return_empty(self):
+        """Whole-field -1 returns no rows so the caller can hold the last good frame."""
+        mock_ir = MagicMock()
+        calculator = PositionCalculator(mock_ir)
+
+        drivers = [
+            {'CarIdx': 1, 'UserID': '101', 'CarClassID': 2},
+            {'CarIdx': 2, 'UserID': '102', 'CarClassID': 2}
+        ]
+
+        live_data = {
+            'CarIdxClassPosition': [-1, -1, -1]
+        }
+
+        mock_ir.__getitem__.side_effect = lambda key: live_data[key]
+
+        result = calculator.get_official_positions(make_drivers_dict(drivers))
+
+        assert result == []
+
+    def test_warns_once_when_negative_positions_seen(self, caplog):
+        """Negative positions log a rate-limited warning; unranked zeros do not."""
+        mock_ir = MagicMock()
+        calculator = PositionCalculator(mock_ir)
+
+        drivers = [
+            {'CarIdx': 1, 'UserID': '101', 'CarClassID': 2},
+            {'CarIdx': 2, 'UserID': '102', 'CarClassID': 2}
+        ]
+
+        unranked_data = {'CarIdxClassPosition': [0, 0, 0]}
+        glitched_data = {'CarIdxClassPosition': [0, -1, -1]}
+
+        with caplog.at_level('WARNING', logger='core.position_calculator'):
+            mock_ir.__getitem__.side_effect = lambda key: unranked_data[key]
+            calculator.get_official_positions(make_drivers_dict(drivers))
+            assert not [r for r in caplog.records if 'CarIdxClassPosition=-1' in r.getMessage()]
+
+            mock_ir.__getitem__.side_effect = lambda key: glitched_data[key]
+            calculator.get_official_positions(make_drivers_dict(drivers))
+            calculator.get_official_positions(make_drivers_dict(drivers))
+
+        warnings = [r for r in caplog.records if 'CarIdxClassPosition=-1' in r.getMessage()]
+        assert len(warnings) == 1
+        assert '2 car(s)' in warnings[0].getMessage()
+
 
 class TestGetOverallRaceLeader:
     """Test cases for finding overall race leader."""
