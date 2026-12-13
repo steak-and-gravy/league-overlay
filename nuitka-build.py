@@ -160,6 +160,20 @@ def check_dependencies():
     """Check required files exist."""
     issues = []
 
+    # Older SDKs misparse quoted UTF-8 session fields, including empty names.
+    from importlib.metadata import PackageNotFoundError, version
+    from packaging.version import Version
+
+    try:
+        sdk_version = version("pyirsdk")
+    except PackageNotFoundError:
+        sdk_version = None
+    if sdk_version is None or Version(sdk_version) < Version("1.3.8"):
+        issues.append(
+            f"pyirsdk >= 1.3.8 required (found {sdk_version or 'none'}). "
+            "Run python -m pip install -r requirements.txt"
+        )
+
     if not os.path.exists(MAIN_SCRIPT):
         issues.append(f"Main script not found: {MAIN_SCRIPT}")
 
